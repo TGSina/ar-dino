@@ -45,6 +45,7 @@ AFRAME.registerComponent('dino-controller', {
       'ui:replace': this.onReplace,
       'ui:preview': this.startPreview,
       'ui:roar': this.onRoarButton,
+      'ui:trick': this.onTrickButton,
       'ui:scale': this.onScaleButton,
       'ui:rotate': this.onRotateButton,
       'app:state-changed': this.onState
@@ -83,7 +84,8 @@ AFRAME.registerComponent('dino-controller', {
     this.plane.constant = -this.el.object3D.position.y;
     const hit = ray.intersectPlane(this.plane, this.hit);
     if (!hit) return false;
-    return Math.hypot(hit.x, hit.z) <= this.data.maxRange;
+    this.sceneEl.camera.getWorldPosition(this.camPos);
+    return Math.hypot(hit.x - this.camPos.x, hit.z - this.camPos.z) <= this.data.maxRange;
   },
 
   // ---------- placement ----------
@@ -101,7 +103,7 @@ AFRAME.registerComponent('dino-controller', {
     this.sys.dispatch('replace');
   },
 
-  /** Non-AR preview: dino 1.4 m in front of the camera on an imaginary floor 1 m below it. */
+  /** Non-AR preview: dino 1.65 m in front of the camera on a floor 0.65 m below it (clear of bottom HUD). */
   startPreview() {
     const cam = this.sceneEl.camera;
     cam.getWorldPosition(this.camPos);
@@ -109,19 +111,17 @@ AFRAME.registerComponent('dino-controller', {
     this.camDir.y = 0;
     if (this.camDir.lengthSq() < 1e-4) this.camDir.set(0, 0, -1);
     this.camDir.normalize();
-    const floorY = this.camPos.y - 1.0;
-    const x = this.camPos.x + this.camDir.x * 1.4;
-    const z = this.camPos.z + this.camDir.z * 1.4;
+    const floorY = this.camPos.y - 0.65;
+    const x = this.camPos.x + this.camDir.x * 1.65;
+    const z = this.camPos.z + this.camDir.z * 1.65;
     this.sys.dispatch('preview-start');
     this.sceneEl.emit('preview:floor', { y: floorY }, false);
     this.el.emit('dino:place', { x, y: floorY, z, yaw: Math.atan2(this.camPos.x - x, this.camPos.z - z) }, false);
   },
 
   onState(e) {
-    if (e.detail.next.phase === 'idle') {
-      this.dragging = false;
-      this.el.emit('dino:reset', {}, false);
-    }
+    if (e.detail.next.phase !== 'placed') this.dragging = false;
+    if (e.detail.next.phase === 'idle') this.el.emit('dino:reset', {}, false);
   },
 
   // ---------- touch gestures ----------
@@ -187,6 +187,10 @@ AFRAME.registerComponent('dino-controller', {
   // ---------- on-screen button fallbacks ----------
   onRoarButton() {
     if (this.isPlaced()) this.el.emit('dino:poke', {}, false);
+  },
+
+  onTrickButton() {
+    if (this.isPlaced()) this.el.emit('dino:trick', {}, false);
   },
 
   onScaleButton(e) {

@@ -6,6 +6,7 @@ const ROOT = process.cwd();
 const IGNORE = new Set(['node_modules', '.git', 'lib', 'dist', '.wrangler']);
 const EXT = /\.(html|css|js|mjs)$/;
 const REF = /(?:src|href)\s*=\s*["']([^"'#?]+)|url\(\s*["']?([^"')#?]+)|from\s+["'](\.{1,2}\/[^"']+)|import\(\s*["'](\.{1,2}\/[^"']+)/g;
+const CONFIG_REF = /\b(?:model|roar)\s*:\s*["'](\.{1,2}\/[^"'#?]+)["']/g;
 const EXTERNAL = /^(https?:|data:|mailto:|tel:|javascript:|blob:|\/\/)/;
 
 function* walk(dir) {
@@ -37,6 +38,16 @@ for (const file of walk(ROOT)) {
     if (!existsSync(target) || !existsExact(target)) {
       console.error(`${relative(ROOT, file)} -> ${ref}`);
       bad++;
+    }
+  }
+  if (relative(ROOT, file) === join('js', 'config.js')) {
+    for (const m of text.matchAll(CONFIG_REF)) {
+      const ref = m[1];
+      const target = resolve(ROOT, ref);
+      if (!existsSync(target) || !existsExact(target)) {
+        console.error(`${relative(ROOT, file)} -> ${ref}`);
+        bad++;
+      }
     }
   }
 }

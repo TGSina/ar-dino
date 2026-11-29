@@ -48,11 +48,17 @@
     return { x: cx + Math.sin(a) * r, z: cz + Math.cos(a) * r };
   }
 
-  const BEHAVIORS = [['walk', 0.55], ['look', 0.2], ['grumble', 0.1], ['roar', 0.15]];
+  const SPECIES_BEHAVIORS = {
+    trex: [['walk', 0.44], ['look', 0.16], ['sniff', 0.15], ['chomp', 0.1], ['grumble', 0.07], ['roar', 0.08]],
+    raptor: [['walk', 0.46], ['look', 0.16], ['flutter', 0.14], ['pounce', 0.1], ['grumble', 0.07], ['roar', 0.07]],
+    triceratops: [['walk', 0.44], ['look', 0.15], ['graze', 0.16], ['scrape', 0.1], ['grumble', 0.07], ['roar', 0.08]],
+    'classic-dino': [['walk', 0.55], ['look', 0.2], ['grumble', 0.1], ['roar', 0.15]]
+  };
 
-  /** Weighted choice of the next idle behavior; special behaviors never repeat back to back. */
-  function chooseNextBehavior(prev, r) {
-    const options = BEHAVIORS.filter(([name]) => name === 'walk' || name !== prev);
+  /** Weighted choice of the next idle behavior for a species; special behaviors never repeat back to back. */
+  function chooseSpeciesBehavior(speciesId, prev, r) {
+    const table = SPECIES_BEHAVIORS[speciesId] || SPECIES_BEHAVIORS['classic-dino'];
+    const options = table.filter(([name]) => name === 'walk' || name !== prev);
     const total = options.reduce((sum, [, w]) => sum + w, 0);
     let x = clamp(r, 0, 0.999999) * total;
     for (const [name, w] of options) {
@@ -60,6 +66,11 @@
       x -= w;
     }
     return 'walk';
+  }
+
+  /** Weighted choice of the next idle behavior; special behaviors never repeat back to back. */
+  function chooseNextBehavior(prev, r) {
+    return chooseSpeciesBehavior('classic-dino', prev, r);
   }
 
   /** Bigger dino = deeper voice. */
@@ -72,6 +83,27 @@
     const c1 = 1.70158;
     const c3 = c1 + 1;
     return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+
+  /**
+   * Scale and translation to normalize an arbitrary AABB [min, max] so its longest side
+   * equals `targetMaxDim`, its X/Z center sits at 0, and its bottom (min Y) rests at y = 0.
+   */
+  function fitBounds(min, max, targetMaxDim) {
+    const sx = max[0] - min[0];
+    const sy = max[1] - min[1];
+    const sz = max[2] - min[2];
+    const maxDim = Math.max(sx, sy, sz);
+    if (!(maxDim > 0) || !(targetMaxDim > 0)) return { scale: 1, offset: [0, 0, 0] };
+    const scale = targetMaxDim / maxDim;
+    return {
+      scale,
+      offset: [
+        -((min[0] + max[0]) * 0.5) * scale,
+        -min[1] * scale,
+        -((min[2] + max[2]) * 0.5) * scale
+      ]
+    };
   }
 
   // ---- App state machine (serializable, pure) ----
@@ -103,6 +135,6 @@
 
   return {
     clamp, shortestAngle, stepAngle, angleBetween, yawToTarget, pinchScale, isTap,
-    pickWanderTarget, chooseNextBehavior, voicePitch, easeOutBack, initialAppState, reduceApp
+    pickWanderTarget, chooseNextBehavior, chooseSpeciesBehavior, voicePitch, easeOutBack, fitBounds, initialAppState, reduceApp
   };
 });

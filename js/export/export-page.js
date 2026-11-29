@@ -37,7 +37,8 @@
 
     function run(format) {
       try {
-        const sizeMm = Number($('size-mm').value) || 100;
+        const raw = Number($('size-mm').value);
+        const sizeMm = Number.isFinite(raw) && raw > 0 ? Math.min(400, Math.max(10, raw)) : 100;
         const files = window.ModelExport.exportObject(rig.model, format, { name: select.value, sizeMm });
         window.ModelExport.download(files);
         status.textContent = 'Saved: ' + files.map((f) => f.filename).join(' + ');

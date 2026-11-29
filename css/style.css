@@ -84,6 +84,7 @@ h1 {
 .note { margin: 0; font-size: 0.85rem; line-height: 1.4; opacity: 0.85; }
 
 .animal-picker {
+  pointer-events: auto;
   display: grid;
   gap: 5px;
   text-align: left;
@@ -137,6 +138,7 @@ h1 {
 }
 
 .tools {
+  pointer-events: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

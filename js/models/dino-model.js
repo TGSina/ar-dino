@@ -118,8 +118,44 @@ window.AnimalModels = window.AnimalModels || {};
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
     shadow.position.y = 0.003;
     shadow.userData.noExport = true; // not part of the exported model
+    shadow.userData.baseRx = 0.82;
+    shadow.userData.baseRz = 1.02;
 
-    return { model, shadow, upper, head, eyes, mouth, tail, arms, legs, own };
+    const rig = { model, shadow, upper, head, eyes, mouth, tail, arms, legs, own };
+    rig.animate = (s) => animate(rig, s);
+    return rig;
+  }
+
+  function animate(r, s) {
+    const { t, mode, modeT, phase, walk, roar, held, lookYaw, lid } = s;
+    const swing = Math.sin(phase);
+    r.legs[0].rotation.x = swing * 0.55 * walk + Math.sin(t * 28) * 0.6 * held;
+    r.legs[1].rotation.x = -swing * 0.55 * walk + Math.sin(t * 28 + 1.5) * 0.6 * held;
+
+    r.upper.position.y = Math.sin(t * 2.2) * 0.004 + Math.abs(Math.cos(phase)) * 0.025 * walk;
+    r.upper.rotation.z = swing * 0.09 * walk;
+    r.upper.rotation.y = swing * 0.06 * walk;
+    r.upper.rotation.x = -0.08 * roar;
+
+    r.head.rotation.y = lookYaw + swing * 0.08 * walk;
+    r.head.rotation.x = -0.55 * roar + Math.sin(phase * 2) * 0.05 * walk + (mode === 'look' ? Math.sin(modeT * 3) * 0.08 : 0) + 0.25 * held;
+    r.mouth.scale.set(0.001 + 0.055 * roar, 0.001 + 0.045 * roar, 0.03);
+
+    const eyeY = (1 - 0.9 * lid) * (1 - 0.5 * roar);
+    r.eyes[0].scale.y = eyeY;
+    r.eyes[1].scale.y = eyeY;
+
+    const wag = 3 + 5 * walk + 6 * roar;
+    for (let i = 0; i < r.tail.length; i++) {
+      r.tail[i].rotation.y = Math.sin(t * wag - i * 0.9) * (0.22 + 0.2 * walk) * (0.7 + 0.3 * i);
+      r.tail[i].rotation.x = TAIL_BASE_X[i] + Math.sin(t * wag * 0.5 - i) * 0.05;
+    }
+
+    for (let i = 0; i < 2; i++) {
+      const a = r.arms[i];
+      a.rotation.x = Math.sin(phase + (i ? 0 : Math.PI)) * 0.6 * walk;
+      a.rotation.z = a.userData.side * (0.45 + 0.6 * roar + Math.sin(t * 20 + i) * 0.5 * held);
+    }
   }
 
 
@@ -129,5 +165,5 @@ window.AnimalModels = window.AnimalModels || {};
     rig.head.rotation.y = 0.15;
   }
 
-  window.AnimalModels.dino = { build, pose, TAIL_BASE_X, label: 'Dinosaur' };
+  window.AnimalModels.dino = { build, pose, TAIL_BASE_X, label: 'Classic Dino' };
 })();

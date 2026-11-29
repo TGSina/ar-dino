@@ -14,10 +14,14 @@
   <!-- 2. Framework (vendored, pinned): created by `npm run vendor` -->
   <script src="./lib/aframe/aframe.min.js"></script>
 
-  <!-- 3. App config, pure logic, services -->
+  <!-- 3. App config, pure logic, services, procedural dinosaur models -->
   <script src="./js/config.js"></script>
   <script src="./js/core/dino-core.js"></script>
   <script src="./js/utils/dino-voice.js"></script>
+  <script src="./js/models/dino-parts.js"></script>
+  <script src="./js/models/trex-model.js"></script>
+  <script src="./js/models/raptor-model.js"></script>
+  <script src="./js/models/triceratops-model.js"></script>
   <script src="./js/models/dino-model.js"></script>
 
   <!-- 4. Systems and components: each file only registers -->
@@ -42,7 +46,7 @@
       <div class="start-card">
         <div class="start-emoji" aria-hidden="true">🦖</div>
         <h1>AR Dino</h1>
-        <p class="lead">Put a tiny, very dramatic dinosaur on your floor.</p>
+        <p class="lead">Put a cute, lively dinosaur on your floor.</p>
         <label class="animal-picker" for="animal-select">
           <span>Dinosaur</span>
           <select id="animal-select"></select>
@@ -51,7 +55,7 @@
         <button id="btn-preview" type="button" class="btn btn-wide">Preview without AR</button>
         <p id="support-note" class="note" role="status"></p>
         <p class="note">Camera images stay on your device.</p>
-        <a class="link" href="./export.html">Download the 3D model (GLB, STL, OBJ)</a>
+        <a class="link" href="./export.html">Download the 3D models (GLB, STL, OBJ)</a>
       </div>
     </section>
 
@@ -66,6 +70,7 @@
         <button id="btn-place" type="button" class="btn btn-primary btn-wide is-hidden">Place dino here</button>
         <div id="tools" class="tools is-hidden">
           <button id="btn-roar" type="button" class="btn">Roar</button>
+          <button id="btn-trick" type="button" class="btn btn-primary">Chomp</button>
           <button id="btn-smaller" type="button" class="btn btn-round" aria-label="Smaller">−</button>
           <button id="btn-bigger" type="button" class="btn btn-round" aria-label="Bigger">+</button>
           <button id="btn-rot-left" type="button" class="btn btn-round" aria-label="Rotate left">⟲</button>
@@ -92,9 +97,10 @@
          because our own gestures own those inputs). -->
     <a-entity camera look-controls="touchEnabled: false; mouseEnabled: false" wasd-controls="enabled: false"></a-entity>
 
-    <!-- Light: AR shows the real world, so only simple lights are needed -->
-    <a-entity light="type: ambient; color: #ffffff; intensity: 0.95"></a-entity>
-    <a-entity light="type: directional; color: #ffffff; intensity: 0.8" position="1 4 2"></a-entity>
+    <!-- Lighting tuned for realistic matte/keratin materials in AR & Preview -->
+    <a-entity light="type: ambient; color: #ffffff; intensity: 0.65"></a-entity>
+    <a-entity light="type: hemisphere; color: #fff8ea; groundColor: #5e7a64; intensity: 0.55"></a-entity>
+    <a-entity light="type: directional; color: #fffdf8; intensity: 1.05" position="1.5 4 2.5"></a-entity>
 
     <!-- Preview-only scenery -->
     <a-entity id="preview-set" preview-backdrop>
@@ -103,9 +109,7 @@
 
     <!-- Surface reticle (AR) and the star of the show -->
     <a-entity id="reticle" surface-placement></a-entity>
-    <a-entity id="dino" cute-dino dino-controller="reticle: #reticle">
-      <a-entity id="imported-model"></a-entity>
-    </a-entity>
+    <a-entity id="dino" cute-dino dino-controller="reticle: #reticle"></a-entity>
   </a-scene>
 </body>
 </html>

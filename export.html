@@ -10,6 +10,10 @@
 
   <script src="./lib/aframe/aframe.min.js"></script>
   <script src="./js/core/model-formats.js"></script>
+  <script src="./js/models/dino-parts.js"></script>
+  <script src="./js/models/trex-model.js"></script>
+  <script src="./js/models/raptor-model.js"></script>
+  <script src="./js/models/triceratops-model.js"></script>
   <script src="./js/models/dino-model.js"></script>
   <script src="./js/models/chick-model.js"></script>
   <script src="./js/utils/model-export.js"></script>
@@ -41,8 +45,9 @@
   <a-scene xr-mode-ui="enabled: false" vr-mode-ui="enabled: false" loading-screen="enabled: false"
            renderer="antialias: true">
     <a-entity camera="fov: 50" position="0 0.45 1.5" rotation="-10 0 0" look-controls="enabled: false" wasd-controls="enabled: false"></a-entity>
-    <a-entity light="type: ambient; color: #ffffff; intensity: 0.95"></a-entity>
-    <a-entity light="type: directional; color: #ffffff; intensity: 0.8" position="1 4 2"></a-entity>
+    <a-entity light="type: ambient; color: #ffffff; intensity: 0.65"></a-entity>
+    <a-entity light="type: hemisphere; color: #fff8ea; groundColor: #698c72; intensity: 0.55"></a-entity>
+    <a-entity light="type: directional; color: #fffdf8; intensity: 1.05" position="1.5 4 2.5"></a-entity>
     <a-sky color="#dff5e6"></a-sky>
     <a-circle rotation="-90 0 0" radius="0.9" color="#b6f2c8" position="0 -0.001 0"></a-circle>
     <a-entity id="preview-model" spin="speed: 25"></a-entity>

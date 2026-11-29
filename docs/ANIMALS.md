@@ -1,39 +1,17 @@
-# Add dinosaurs and roar sounds
+# Dinosaurs, movements, and voices
 
-The app starts with a procedural dinosaur and synthesized voice. Additional animals are selected from the dropdown on the start screen or in the HUD. Imported models use A-Frame's built-in glTF loader, so add a `.glb` file; convert `.obj` or `.fbx` to `.glb` in Blender before using it. The imported model remains movable, scalable and rotatable, but does not use the procedural dinosaur's walk-cycle animation.
+All dinosaurs are procedurally sculpted in code using `js/models/dino-parts.js` and registered on `window.AnimalModels`, with matching behavior profiles in `js/config.js` (`APP_CONFIG.animals`) and `js/core/dino-core.js`, plus Web Audio synthesis profiles in `js/utils/dino-voice.js`.
 
-## Add a model
+## Included species
 
-1. Download the model and check its license and attribution requirements. Keep a note of the source and license in your project.
-2. In Blender, import the model, orient it with **+Y up** and its front facing **+Z**, put its feet at ground level, and scale it to about **0.5 m tall**. Apply transforms, then export as **glTF Binary (`.glb`)**.
-3. Keep the file reasonably small for phone downloads. If it is more than 50 MB, optimize it or host it elsewhere; GitHub warns on files over 50 MB and rejects regular Git files over 100 MB.
-4. Copy it to `assets/models/`, for example `assets/models/raptor.glb`.
-5. Add an entry to the `animals` list in `js/config.js`:
+- **T-Rex (`trex`)**: `js/models/trex-model.js` — articulated toothed jaw, brow ridges, tiny 2-claw arms, heavy stride, `sniff` and `chomp` behaviors, and deep sub-formant roar.
+- **Velociraptor (`raptor`)**: `js/models/raptor-model.js` — feathered head crest, wing-arms, diamond tail fan, raised sickle claw, fast trot, `flutter` and leaping `pounce` behaviors, and avian screech / chirp chatter.
+- **Triceratops (`triceratops`)**: `js/models/triceratops-model.js` — scalloped bone frill, three curved horns, parrot beak, 4-legged diagonal quadruped walk, `graze` and paw-scraping `scrape` charge behaviors, and brassy horn bellow.
+- **Classic Dino (`classic-dino`)**: `js/models/dino-model.js` — original cartoon dinosaur with hop-spin trick and classic synth roar.
 
-```js
-Object.freeze({
-  id: 'raptor',
-  label: 'Raptor',
-  model: './assets/models/raptor.glb',
-  roar: './assets/audio/raptor-roar.mp3'
-})
-```
+## Add another procedural dinosaur
 
-Use a unique lowercase `id`. A model-only entry can use `roar: null` to keep the synthesized voice. Add the entry beside `classic-dino`, not outside the `animals` array. The model path is relative to the project root and is case-sensitive after deployment.
-
-## Add a roar
-
-1. Download or record an audio file you are licensed to use. Check the source's terms and add attribution when required; do not assume a sound labeled "free" is public domain.
-2. Prefer a short MP3 or OGG file and keep its volume comfortable. Put it under `assets/audio/`, for example `assets/audio/raptor-roar.mp3`.
-3. Set the profile's `roar` value to that path. The file is selected with its dinosaur, starts only after a user action, follows the mute button, and falls back to the synthesized roar if playback fails.
-
-## Verify it
-
-1. Run `npm test` and `npm run check`.
-2. Run `npm run serve`, then open `http://localhost:5500` on desktop and select the new animal. Confirm it loads, appears on placement, and responds to the buttons and gestures.
-3. For Android AR, use HTTPS (GitHub Pages or a tunnel), open the page in Chrome, then verify model selection, place, drag, pinch, twist, roar and mute on the phone. Desktop preview does not replace a real AR test.
-4. Check the browser console and Network panel for missing files, model decode errors, or audio errors. Paths on GitHub Pages are case-sensitive.
-
-## GitHub Pages capacity
-
-GitHub documents one user or organization site per account and one project site per repository; it does not publish a fixed account-wide count of project sites. Published sites are limited to 1 GB. Source repositories have a recommended 1 GB limit, and Pages has soft limits of 100 GB monthly bandwidth and 10 builds per hour. GitHub does not specify a maximum file count for a Pages site. These limits can change; see the [official Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
+1. Create `js/models/<name>-model.js` using `window.DinoParts.createBuilder()` (`+Y` up, facing `+Z`, feet on `y = 0`, shadow marked with `userData.noExport = true`) and return `{ model, shadow, own, animate(s) }`.
+2. Register `window.AnimalModels.<name> = { build, pose, label }` and load the script in `index.html` and `export.html`.
+3. Add a species entry in `js/config.js` (`APP_CONFIG.animals`), behavior weights in `js/core/dino-core.js` (`SPECIES_BEHAVIORS`), and voice profile handling in `js/utils/dino-voice.js`.
+4. Run `npm test` and `npm run check`, then verify in desktop Preview and Android Chrome WebXR.

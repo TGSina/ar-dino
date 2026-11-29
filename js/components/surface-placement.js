@@ -94,6 +94,7 @@ AFRAME.registerComponent('surface-placement', {
     const obj = this.el.object3D;
     if (phase !== 'scanning' && phase !== 'ready') {
       if (obj.visible) obj.visible = false;
+      this.found = false;
       return;
     }
 

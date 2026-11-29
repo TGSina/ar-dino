@@ -18,14 +18,15 @@
     const el = {
       touch: $('touch-layer'), start: $('start-screen'), hud: $('hud'), status: $('status'),
       startAr: $('btn-start-ar'), preview: $('btn-preview'), place: $('btn-place'), tools: $('tools'),
-      move: $('btn-move'), mute: $('btn-mute'), exit: $('btn-exit')
+      trick: $('btn-trick'), move: $('btn-move'), mute: $('btn-mute'), exit: $('btn-exit')
     };
     const animalSelects = [$('animal-select'), $('animal-select-live')];
     let hintTimer = 0;
     let noHitTest = false;
 
     // Taps on overlay controls must not also reach the 3D scene (WebXR "select").
-    document.querySelectorAll('.btn, .animal-picker select').forEach((b) => b.addEventListener('beforexrselect', (e) => e.preventDefault()));
+    document.querySelectorAll('.btn, .tools, .animal-picker, .animal-picker select')
+      .forEach((b) => b.addEventListener('beforexrselect', (e) => e.preventDefault()));
 
     const emit = (name, detail) => sceneEl.emit(name, detail || {}, false);
     window.APP_CONFIG.animals.forEach((animal) => {
@@ -36,14 +37,15 @@
         select.appendChild(option);
       });
     });
+    if (el.trick && window.APP_CONFIG.animals[0]) {
+      el.trick.textContent = window.APP_CONFIG.animals[0].trickLabel || 'Trick';
+    }
     animalSelects.forEach((select) => {
       select.addEventListener('change', () => emit('ui:animal', { id: select.value }));
     });
     sceneEl.addEventListener('animal:changed', (e) => {
       animalSelects.forEach((select) => { select.value = e.detail.id; });
-    });
-    sceneEl.addEventListener('animal:load-error', () => {
-      setStatus('Could not load that model. Check its file path and use a GLB model.');
+      if (el.trick && e.detail.trickLabel) el.trick.textContent = e.detail.trickLabel;
     });
 
     // ---- buttons ----
@@ -58,6 +60,7 @@
     el.preview.addEventListener('click', () => { Voice.unlock(); emit('ui:preview'); });
     el.place.addEventListener('click', () => emit('ui:place'));
     $('btn-roar').addEventListener('click', () => emit('ui:roar'));
+    if (el.trick) el.trick.addEventListener('click', () => emit('ui:trick'));
     $('btn-bigger').addEventListener('click', () => emit('ui:scale', { factor: 1.2 }));
     $('btn-smaller').addEventListener('click', () => emit('ui:scale', { factor: 1 / 1.2 }));
     $('btn-rot-left').addEventListener('click', () => emit('ui:rotate', { delta: Math.PI / 8 }));
@@ -80,7 +83,7 @@
       const session = sceneEl.renderer.xr.getSession && sceneEl.renderer.xr.getSession();
       if (session && session.environmentBlendMode !== 'opaque') sys.dispatch('ar-start');
     });
-    sceneEl.addEventListener('exit-vr', () => sys.dispatch('exit'));
+    sceneEl.addEventListener('exit-vr', () => { noHitTest = false; sys.dispatch('exit'); });
     sceneEl.addEventListener('placement:unavailable', () => { noHitTest = true; render(sys.get()); });
     sceneEl.addEventListener('app:state-changed', (e) => render(e.detail.next));
 

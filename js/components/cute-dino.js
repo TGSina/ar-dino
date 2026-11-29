@@ -1,37 +1,27 @@
-// A procedural, cartoon dinosaur (no model files) with a walk cycle, wandering AI, blinking,
-// roaring, hopping and a blob shadow. Facing direction is local +Z. Units: meters, radians.
+// Multi-species procedural dinosaur component with species-specific movements,
+// autonomous behaviors, reactions, hopping, blinking, and a dynamic ground shadow.
+// Facing direction is local +Z. Units: meters, radians.
 // Listens on its own entity for: dino:place, dino:move, dino:walkto, dino:rotate, dino:setscale,
-// dino:poke, dino:grab, dino:release, dino:reset. Emits: dino:roared.
+// dino:poke, dino:trick, dino:grab, dino:release, dino:reset. Emits: dino:roared.
 (() => {
   const THREE = AFRAME.THREE;
   const Core = window.DinoCore;
   const Voice = window.DinoVoice;
   const CFG = window.APP_CONFIG.dino;
+  const ANIMALS = window.APP_CONFIG.animals;
 
-  const buildDino = window.AnimalModels.dino.build;
-  const TAIL_BASE_X = window.AnimalModels.dino.TAIL_BASE_X;
+  const SPECIAL_MODES = new Set(['sniff', 'chomp', 'pounce', 'flutter', 'graze', 'scrape']);
 
   AFRAME.registerComponent('cute-dino', {
     schema: {
-      walkSpeed: { default: CFG.walkSpeed },
-      turnSpeed: { default: CFG.turnSpeed },
-      wanderRadius: { default: CFG.wanderRadius },
-      wander: { default: true },
-      hitRadius: { default: CFG.hitRadius },
-      hitCenterY: { default: CFG.hitCenterY }
+      wander: { default: true }
     },
 
     init() {
-      this.rig = buildDino();
-      this.el.setObject3D('dino', this.rig.model);
-      this.el.setObject3D('dino-shadow', this.rig.shadow);
-      this.el.object3D.visible = false;
-      this.importedModelEl = this.el.querySelector('#imported-model');
+      this.rigs = {};
+      this.rig = null;
       this.activeAnimal = null;
-      this.onImportedModelLoaded = this.onImportedModelLoaded.bind(this);
-      this.onImportedModelError = this.onImportedModelError.bind(this);
-      this.importedModelEl.addEventListener('model-loaded', this.onImportedModelLoaded);
-      this.importedModelEl.addEventListener('model-error', this.onImportedModelError);
+      this.el.object3D.visible = false;
 
       this.placed = false;
       this.userScale = CFG.startScale;
@@ -48,15 +38,22 @@
       this.stepIdx = 0;
       this.walk = 0;
       this.roarAmt = 0;
+      this.actAmt = 0;
       this.heldAmt = 0;
       this.lookYaw = 0;
       this.pop = 1;
       this.hopY = 0;
       this.hopV = 0;
       this.lift = 0;
+      this.trickSpin = 0;
+      this.trickLeaped = false;
       this.blinkT = 2;
       this.blinkAmt = 0;
-      this.center = new THREE.Vector3(); // reused by hitTestRay (no per-call allocation)
+      this.center = new THREE.Vector3();
+      this.animState = {
+        t: 0, dt: 0, mode: 'idle', modeT: 0, modeDur: 1,
+        phase: 0, walk: 0, roar: 0, act: 0, held: 0, lookYaw: 0, lid: 0
+      };
 
       this.handlers = {
         'dino:place': this.onPlace.bind(this),
@@ -65,6 +62,7 @@
         'dino:rotate': this.onRotate.bind(this),
         'dino:setscale': this.onSetScale.bind(this),
         'dino:poke': this.onPoke.bind(this),
+        'dino:trick': this.onTrick.bind(this),
         'dino:grab': this.onGrab.bind(this),
         'dino:release': this.onRelease.bind(this),
         'dino:reset': this.onReset.bind(this)
@@ -72,28 +70,31 @@
       Object.keys(this.handlers).forEach((n) => this.el.addEventListener(n, this.handlers[n]));
       this.onAnimalSelected = this.onAnimalSelected.bind(this);
       this.el.sceneEl.addEventListener('ui:animal', this.onAnimalSelected);
-      this.applyAnimal(window.APP_CONFIG.animals[0].id);
+
+      this.applyAnimal(ANIMALS[0].id);
       this.applyScale();
     },
 
     remove() {
       Object.keys(this.handlers).forEach((n) => this.el.removeEventListener(n, this.handlers[n]));
       this.el.sceneEl.removeEventListener('ui:animal', this.onAnimalSelected);
-      this.importedModelEl.removeEventListener('model-loaded', this.onImportedModelLoaded);
-      this.importedModelEl.removeEventListener('model-error', this.onImportedModelError);
-      this.el.removeObject3D('dino');
-      this.el.removeObject3D('dino-shadow');
-      this.rig.own.geos.forEach((g) => g.dispose());
-      this.rig.own.mats.forEach((m) => m.dispose());
+      if (this.el.getObject3D('dino')) this.el.removeObject3D('dino');
+      if (this.el.getObject3D('dino-shadow')) this.el.removeObject3D('dino-shadow');
+      Object.values(this.rigs).forEach((rig) => {
+        rig.own.geos.forEach((g) => g.dispose());
+        rig.own.mats.forEach((m) => m.dispose());
+      });
+      this.rigs = {};
     },
 
     // ---------- public helpers (used by dino-controller) ----------
     /** True if a world-space ray passes near the dino (generous sphere; cheaper than mesh raycasting). */
     hitTestRay(ray) {
+      const a = this.activeAnimal || CFG;
       const p = this.el.object3D.position;
-      this.center.set(p.x, p.y + this.data.hitCenterY * this.userScale, p.z);
-      const minR = ray.origin.distanceTo(this.center) * 0.05; // keep it tappable when far away
-      const r = Math.max(this.data.hitRadius * this.userScale, minR);
+      this.center.set(p.x, p.y + a.hitCenterY * this.userScale, p.z);
+      const minR = ray.origin.distanceTo(this.center) * 0.05;
+      const r = Math.max(a.hitRadius * this.userScale, minR);
       return ray.distanceSqToPoint(this.center) <= r * r;
     },
 
@@ -101,38 +102,44 @@
       return Core.voicePitch(this.userScale);
     },
 
-    applyAnimal(id) {
-      const animal = window.APP_CONFIG.animals.find((item) => item.id === id);
-      if (!animal) return;
-      this.activeAnimal = animal;
-      Voice.setRoarSource(animal.roar);
-      if (animal.model === 'procedural') {
-        this.importedModelEl.removeAttribute('gltf-model');
-        this.importedModelEl.object3D.visible = false;
-        this.rig.model.visible = true;
-      } else {
-        this.rig.model.visible = false;
-        this.importedModelEl.object3D.visible = false;
-        this.importedModelEl.setAttribute('gltf-model', animal.model);
+    getOrBuildRig(modelKey) {
+      if (!this.rigs[modelKey]) {
+        const def = window.AnimalModels[modelKey] || window.AnimalModels.dino;
+        this.rigs[modelKey] = def.build();
       }
-      this.el.sceneEl.emit('animal:changed', { id: animal.id, label: animal.label }, false);
+      return this.rigs[modelKey];
+    },
+
+    applyAnimal(id) {
+      const animal = ANIMALS.find((item) => item.id === id) || ANIMALS[0];
+      if (!animal) return;
+      const wasActive = !!this.activeAnimal;
+      this.activeAnimal = animal;
+      Voice.setProfile(animal.voice);
+
+      const nextRig = this.getOrBuildRig(animal.modelKey);
+      if (nextRig !== this.rig) {
+        this.rig = nextRig;
+        this.el.setObject3D('dino', nextRig.model);
+        this.el.setObject3D('dino-shadow', nextRig.shadow);
+      }
+
+      if (wasActive && this.placed) {
+        this.pop = 0.25;
+        this.hopV = 0.85;
+        this.trickSpin = 0;
+        this.setMode('idle', 0.8);
+        Voice.squeak(this.voicePitch());
+      }
+      this.el.sceneEl.emit('animal:changed', {
+        id: animal.id,
+        label: animal.label,
+        trickLabel: animal.trickLabel
+      }, false);
     },
 
     onAnimalSelected(e) {
       this.applyAnimal(e.detail.id);
-    },
-
-    onImportedModelLoaded() {
-      if (this.activeAnimal && this.activeAnimal.model !== 'procedural') {
-        this.importedModelEl.object3D.visible = true;
-      }
-    },
-
-    onImportedModelError() {
-      if (!this.activeAnimal || this.activeAnimal.model === 'procedural') return;
-      const failedId = this.activeAnimal.id;
-      this.applyAnimal(window.APP_CONFIG.animals[0].id);
-      this.el.sceneEl.emit('animal:load-error', { id: failedId }, false);
     },
 
     // ---------- event handlers ----------
@@ -146,13 +153,24 @@
       this.el.object3D.visible = true;
       this.pop = 0;
       this.userWalk = false;
+      this.trickSpin = 0;
       this.startRoar();
     },
 
     onReset() {
       this.placed = false;
+      this.userWalk = false;
+      this.walk = 0;
+      this.roarAmt = 0;
+      this.actAmt = 0;
+      this.heldAmt = 0;
+      this.hopY = 0;
+      this.hopV = 0;
+      this.lift = 0;
+      this.trickSpin = 0;
       this.el.object3D.visible = false;
       this.setMode('idle', 1);
+      Voice.stop();
     },
 
     onMove(e) {
@@ -185,6 +203,17 @@
       if (this.mode !== 'held') this.startRoar();
     },
 
+    onTrick() {
+      if (this.mode === 'held') return;
+      const trick = this.activeAnimal ? this.activeAnimal.trick : 'roar';
+      if (trick === 'roar') {
+        this.trickSpin = Math.PI * 2;
+        this.startRoar();
+      } else {
+        this.startAction(trick);
+      }
+    },
+
     onGrab() {
       this.setMode('held', 1e9);
       Voice.squeak(this.voicePitch() * 1.2);
@@ -204,17 +233,27 @@
       this.mode = mode;
       this.modeT = 0;
       this.modeDur = dur;
+      this.trickLeaped = false;
     },
 
     startRoar() {
       this.setMode('roar', 1.1);
-      this.hopV = 1.5;
+      this.hopV = this.activeAnimal && this.activeAnimal.id === 'triceratops' ? 0.9 : 1.5;
       Voice.roar(this.voicePitch());
       this.el.emit('dino:roared', {}, false);
     },
 
+    startAction(kind) {
+      const durs = { sniff: 1.5, chomp: 1.0, pounce: 0.95, flutter: 1.1, graze: 1.5, scrape: 1.2 };
+      this.setMode(kind, durs[kind] || 1.1);
+      if (kind === 'chomp') this.hopV = 1.15;
+      else if (kind === 'flutter') this.hopV = 1.1;
+      Voice.action(kind, this.voicePitch());
+    },
+
     startWander() {
-      const R = Math.max(0.3, this.data.wanderRadius * (0.5 + 0.5 * this.userScale));
+      const baseR = this.activeAnimal ? this.activeAnimal.wanderRadius : CFG.wanderRadius;
+      const R = Math.max(0.3, baseR * (0.5 + 0.5 * this.userScale));
       const t = Core.pickWanderTarget(this.home.x, this.home.z, R * 0.35, R, Math.random(), Math.random());
       this.target.x = t.x;
       this.target.z = t.z;
@@ -224,20 +263,23 @@
 
     nextBehavior() {
       if (!this.data.wander) { this.setMode('idle', 2); return; }
-      const next = Core.chooseNextBehavior(this.lastKind, Math.random());
+      const id = this.activeAnimal ? this.activeAnimal.id : 'classic-dino';
+      const next = Core.chooseSpeciesBehavior(id, this.lastKind, Math.random());
       this.lastKind = next;
       if (next === 'walk') this.startWander();
       else if (next === 'look') this.setMode('look', 2.2);
-      else if (next === 'grumble') { this.setMode('grumble', 1.2); Voice.grumble(this.voicePitch()); }
-      else this.startRoar();
+      else if (next === 'grumble') { this.setMode('grumble', 1.1); Voice.grumble(this.voicePitch()); }
+      else if (next === 'roar') this.startRoar();
+      else this.startAction(next);
     },
 
     updateWalk(dt) {
+      const a = this.activeAnimal || CFG;
       const p = this.el.object3D.position;
       const dx = this.target.x - p.x;
       const dz = this.target.z - p.z;
       const dist = Math.hypot(dx, dz);
-      const step = this.data.walkSpeed * this.userScale * dt;
+      const step = a.walkSpeed * this.userScale * dt;
       if (dist <= Math.max(step, 0.02 * this.userScale) || this.modeT > this.modeDur) {
         if (this.userWalk) { this.hopV = 1.0; Voice.squeak(this.voicePitch()); }
         this.userWalk = false;
@@ -245,88 +287,97 @@
         return;
       }
       const desired = Core.yawToTarget(dx, dz);
-      this.yaw = Core.stepAngle(this.yaw, desired, this.data.turnSpeed * dt);
-      // Turn first, then walk: looks natural and avoids sliding sideways.
+      this.yaw = Core.stepAngle(this.yaw, desired, a.turnSpeed * dt);
       if (Math.abs(Core.shortestAngle(this.yaw, desired)) < 0.7) {
         p.x += Math.sin(this.yaw) * step;
         p.z += Math.cos(this.yaw) * step;
       }
     },
 
+    updateSpecialMotion(dt) {
+      // Raptor pounce springs forward after crouch; Triceratops scrape lunges after pawing.
+      if (this.mode === 'pounce') {
+        if (!this.trickLeaped && this.modeT >= 0.28) {
+          this.trickLeaped = true;
+          this.hopV = 1.9;
+        }
+        if (this.modeT >= 0.28 && this.modeT <= 0.7) {
+          const p = this.el.object3D.position;
+          const dash = 0.65 * this.userScale * dt;
+          p.x += Math.sin(this.yaw) * dash;
+          p.z += Math.cos(this.yaw) * dash;
+        }
+      } else if (this.mode === 'scrape') {
+        if (!this.trickLeaped && this.modeT >= 0.58) {
+          this.trickLeaped = true;
+          this.hopV = 0.95;
+        }
+        if (this.modeT >= 0.58 && this.modeT <= 0.95) {
+          const p = this.el.object3D.position;
+          const dash = 0.42 * this.userScale * dt;
+          p.x += Math.sin(this.yaw) * dash;
+          p.z += Math.cos(this.yaw) * dash;
+        }
+      }
+    },
+
     tick(time, timeDelta) {
-      if (!this.placed) return;
+      if (!this.placed || !this.rig) return;
       const dt = Math.min(timeDelta / 1000, 0.1);
       this.t += dt;
       this.modeT += dt;
       if (this.mode === 'walk') this.updateWalk(dt);
-      else if (this.mode !== 'held' && this.modeT >= this.modeDur) this.nextBehavior();
+      else {
+        this.updateSpecialMotion(dt);
+        if (this.mode !== 'held' && this.modeT >= this.modeDur) this.nextBehavior();
+      }
       this.animate(dt);
     },
 
     // ---------- animation (allocation-free) ----------
     animate(dt) {
       const r = this.rig;
+      const a = this.activeAnimal || CFG;
       const t = this.t;
       const k = Math.min(1, dt * 8);
 
       this.walk += ((this.mode === 'walk' ? 1 : 0) - this.walk) * k;
       this.roarAmt += ((this.mode === 'roar' ? 1 : 0) - this.roarAmt) * Math.min(1, dt * 10);
+      this.actAmt += ((SPECIAL_MODES.has(this.mode) ? 1 : 0) - this.actAmt) * Math.min(1, dt * 10);
       this.heldAmt += ((this.mode === 'held' ? 1 : 0) - this.heldAmt) * k;
-      this.phase += dt * CFG.stepRate * this.walk;
-      const w = this.walk;
-      const roar = this.roarAmt;
-      const held = this.heldAmt;
+      this.phase += dt * a.stepRate * this.walk;
 
-      // footsteps (feet pass under the hips every half cycle)
+      // Footsteps
       const idx = Math.floor(this.phase / Math.PI);
       if (idx !== this.stepIdx) {
         this.stepIdx = idx;
-        if (w > 0.6) Voice.stomp(this.voicePitch());
+        if (this.walk > 0.6) Voice.stomp(this.voicePitch());
       }
 
-      const swing = Math.sin(this.phase);
-      r.legs[0].rotation.x = swing * 0.55 * w + Math.sin(t * 28) * 0.6 * held;
-      r.legs[1].rotation.x = -swing * 0.55 * w + Math.sin(t * 28 + 1.5) * 0.6 * held;
-
-      // body: bob, waddle, lean back when roaring, shake when grumbling
-      r.upper.position.y = Math.sin(t * 2.2) * 0.004 + Math.abs(Math.cos(this.phase)) * 0.025 * w;
-      r.upper.rotation.z = swing * 0.09 * w;
-      r.upper.rotation.y = swing * 0.06 * w;
-      r.upper.rotation.x = -0.08 * roar;
-
-      // head
-      const lookTarget = this.mode === 'look' ? Math.sin(this.modeT * 2.4) * 0.8 : 0;
+      // Look yaw & blink
+      const lookTarget = this.mode === 'look' ? Math.sin(this.modeT * 2.4) * 0.78 : 0;
       this.lookYaw += (lookTarget - this.lookYaw) * Math.min(1, dt * 6);
-      r.head.rotation.y = this.lookYaw + swing * 0.08 * w;
-      r.head.rotation.x = -0.55 * roar + Math.sin(this.phase * 2) * 0.05 * w + (this.mode === 'look' ? Math.sin(this.modeT * 3) * 0.08 : 0) + 0.25 * held;
-
-      // mouth opens on roar
-      r.mouth.scale.set(0.001 + 0.055 * roar, 0.001 + 0.045 * roar, 0.03);
-
-      // blinking (+ squint when roaring)
       this.blinkT -= dt;
       if (this.blinkT <= 0) { this.blinkT = 2 + Math.random() * 3; this.blinkAmt = 1; }
       this.blinkAmt = Math.max(0, this.blinkAmt - dt * 7);
       const lid = this.blinkAmt > 0 ? Math.sin(this.blinkAmt * Math.PI) : 0;
-      const eyeY = (1 - 0.9 * lid) * (1 - 0.5 * roar);
-      r.eyes[0].scale.y = eyeY;
-      r.eyes[1].scale.y = eyeY;
 
-      // tail wave: faster when walking and when excited
-      const wag = 3 + 5 * w + 6 * roar;
-      for (let i = 0; i < r.tail.length; i++) {
-        r.tail[i].rotation.y = Math.sin(t * wag - i * 0.9) * (0.22 + 0.2 * w) * (0.7 + 0.3 * i);
-        r.tail[i].rotation.x = TAIL_BASE_X[i] + Math.sin(t * wag * 0.5 - i) * 0.05;
-      }
+      const s = this.animState;
+      s.t = t;
+      s.dt = dt;
+      s.mode = this.mode;
+      s.modeT = this.modeT;
+      s.modeDur = this.modeDur;
+      s.phase = this.phase;
+      s.walk = this.walk;
+      s.roar = this.roarAmt;
+      s.act = this.actAmt;
+      s.held = this.heldAmt;
+      s.lookYaw = this.lookYaw;
+      s.lid = lid;
+      if (r.animate) r.animate(s);
 
-      // tiny arms: swing when walking, raise when roaring, flail when held
-      for (let i = 0; i < 2; i++) {
-        const a = r.arms[i];
-        a.rotation.x = Math.sin(this.phase + (i ? 0 : Math.PI)) * 0.6 * w;
-        a.rotation.z = a.userData.side * (0.45 + 0.6 * roar + Math.sin(t * 20 + i) * 0.5 * held);
-      }
-
-      // hop physics + lift while held
+      // Hop physics + lift while held
       if (this.hopV !== 0 || this.hopY > 0) {
         this.hopV -= 7 * dt;
         this.hopY += this.hopV * dt;
@@ -335,16 +386,27 @@
       this.lift += ((this.mode === 'held' ? 0.12 : 0) - this.lift) * Math.min(1, dt * 10);
       r.model.position.y = this.hopY + this.lift;
 
-      // pop-in (spawn) + roar/grumble shake
+      // Optional joyful spin for Classic Dino trick
+      if (this.trickSpin > 0) {
+        const dSpin = Math.min(this.trickSpin, dt * 10);
+        this.trickSpin -= dSpin;
+        r.model.rotation.y += dSpin;
+      } else {
+        r.model.rotation.y = 0;
+      }
+
+      // Pop-in (spawn) + roar/grumble shake
       if (this.pop < 1) this.pop = Math.min(1, this.pop + dt / 0.6);
       const pop = Core.easeOutBack(this.pop);
-      const pulse = Math.sin(t * 34) * 0.025 * roar + (this.mode === 'grumble' ? Math.sin(t * 30) * 0.02 : 0);
+      const pulse = Math.sin(t * 34) * 0.022 * this.roarAmt + (this.mode === 'grumble' ? Math.sin(t * 30) * 0.018 : 0);
       r.model.scale.set(pop * (1 + pulse), pop * (1 - pulse), pop * (1 + pulse));
 
-      // shadow shrinks and fades as the dino leaves the ground
+      // Ground shadow
       const lifted = this.hopY + this.lift;
       const ss = pop / (1 + lifted * 4);
-      r.shadow.scale.set(ss, 1, 1.25 * ss);
+      const baseRx = r.shadow.userData.baseRx || 0.34;
+      const baseRz = r.shadow.userData.baseRz || 0.42;
+      r.shadow.scale.set(baseRx * ss, 1, baseRz * ss);
       r.shadow.material.opacity = 0.28 / (1 + lifted * 3);
 
       this.el.object3D.rotation.y = this.yaw;

@@ -24,12 +24,16 @@ AFRAME.registerComponent('touch-gestures', {
     this.onUp = this.onUp.bind(this);
     this.onWheel = this.onWheel.bind(this);
     this.onContext = (e) => e.preventDefault();
+    this.onClear = this.clearPointers.bind(this);
+    this.onVisibility = () => { if (document.hidden) this.clearPointers(); };
 
     const s = this.surface;
     window.addEventListener('pointerdown', this.onDown, true);
     window.addEventListener('pointermove', this.onMove, true);
     window.addEventListener('pointerup', this.onUp, true);
     window.addEventListener('pointercancel', this.onUp, true);
+    window.addEventListener('blur', this.onClear);
+    document.addEventListener('visibilitychange', this.onVisibility);
     s.addEventListener('wheel', this.onWheel, { passive: false });
     s.addEventListener('contextmenu', this.onContext);
   },
@@ -40,8 +44,17 @@ AFRAME.registerComponent('touch-gestures', {
     window.removeEventListener('pointermove', this.onMove, true);
     window.removeEventListener('pointerup', this.onUp, true);
     window.removeEventListener('pointercancel', this.onUp, true);
+    window.removeEventListener('blur', this.onClear);
+    document.removeEventListener('visibilitychange', this.onVisibility);
     s.removeEventListener('wheel', this.onWheel);
     s.removeEventListener('contextmenu', this.onContext);
+  },
+
+  clearPointers() {
+    if (this.state === 'drag') this.emit('gesture:dragend');
+    else if (this.state === 'multi') this.emit('gesture:multiend');
+    this.pointers.clear();
+    this.state = 'idle';
   },
 
   emit(name, detail) {
@@ -49,8 +62,9 @@ AFRAME.registerComponent('touch-gestures', {
   },
 
   onDown(e) {
+    if (this.surface.classList.contains('is-hidden')) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (e.target.closest && e.target.closest('button, a, input, select, textarea, [data-gesture-ignore]')) return;
+    if (e.target.closest && e.target.closest('button, a, input, select, textarea, label, .tools, [data-gesture-ignore]')) return;
     try {
       if (e.target.setPointerCapture) e.target.setPointerCapture(e.pointerId);
     } catch (err) { /* Pointer capture is optional; window listeners still track the gesture. */ }

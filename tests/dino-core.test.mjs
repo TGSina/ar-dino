@@ -99,3 +99,38 @@ test('reduceApp returns the same object for unknown actions', () => {
   const s = C.initialAppState();
   assert.equal(C.reduceApp(s, 'nope'), s);
 });
+
+test('fitBounds scales longest side, centers X/Z, and rests min Y on 0', () => {
+  const fit = C.fitBounds([-633, -402, -1254], [633, 511, 889], 0.85);
+  const minY = -402 * fit.scale + fit.offset[1];
+  const centerX = ((-633 + 633) * 0.5) * fit.scale + fit.offset[0];
+  const centerZ = ((-1254 + 889) * 0.5) * fit.scale + fit.offset[2];
+  const scaledMax = Math.max(1266, 913, 2143) * fit.scale;
+  near(minY, 0);
+  near(centerX, 0);
+  near(centerZ, 0);
+  near(scaledMax, 0.85);
+});
+
+test('fitBounds handles degenerate empty bounds safely', () => {
+  assert.deepEqual(C.fitBounds([1, 2, 3], [1, 2, 3], 0.85), { scale: 1, offset: [0, 0, 0] });
+});
+
+test('chooseSpeciesBehavior returns valid species actions and avoids repeating specials', () => {
+  const expected = {
+    trex: new Set(['walk', 'look', 'sniff', 'chomp', 'grumble', 'roar']),
+    raptor: new Set(['walk', 'look', 'flutter', 'pounce', 'grumble', 'roar']),
+    triceratops: new Set(['walk', 'look', 'graze', 'scrape', 'grumble', 'roar']),
+    'classic-dino': new Set(['walk', 'look', 'grumble', 'roar'])
+  };
+  for (const [species, valid] of Object.entries(expected)) {
+    for (let i = 0; i <= 40; i++) {
+      const r = i / 40;
+      for (const prev of valid) {
+        const next = C.chooseSpeciesBehavior(species, prev, r);
+        assert.ok(valid.has(next), `${species} produced unexpected ${next}`);
+        if (prev !== 'walk') assert.notEqual(next, prev);
+      }
+    }
+  }
+});

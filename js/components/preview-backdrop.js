@@ -5,10 +5,12 @@ AFRAME.registerComponent('preview-backdrop', {
     const THREE = AFRAME.THREE;
     this.groundGeo = new THREE.CircleGeometry(4, 48);
     this.groundGeo.rotateX(-Math.PI / 2);
-    this.groundMat = new THREE.MeshBasicMaterial({ color: 0xcdeccd });
+    this.groundMat = new THREE.MeshBasicMaterial({ color: 0xcdeccd, depthWrite: false });
     const ground = new THREE.Mesh(this.groundGeo, this.groundMat);
     ground.position.y = -0.002;
+    ground.renderOrder = -2;
     this.grid = new THREE.GridHelper(8, 16, 0x6fa8dc, 0x9cc7ea);
+    this.grid.renderOrder = -1;
     this.el.setObject3D('ground', ground);
     this.el.setObject3D('grid', this.grid);
     this.el.object3D.visible = false;
