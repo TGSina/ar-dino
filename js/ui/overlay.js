@@ -66,13 +66,15 @@
     $('btn-rot-left').addEventListener('click', () => emit('ui:rotate', { delta: Math.PI / 8 }));
     $('btn-rot-right').addEventListener('click', () => emit('ui:rotate', { delta: -Math.PI / 8 }));
     el.move.addEventListener('click', () => emit('ui:replace'));
-    el.mute.addEventListener('click', () => {
-      const muted = !Voice.isMuted();
+    function setMuted(muted) {
       Voice.setMuted(muted);
       el.mute.textContent = muted ? '🔇' : '🔊';
       el.mute.setAttribute('aria-pressed', String(muted));
       el.mute.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
-    });
+      emit('ui:muted', { muted });
+    }
+    el.mute.addEventListener('click', () => setMuted(!Voice.isMuted()));
+    sceneEl.addEventListener('ui:togglemute', () => setMuted(!Voice.isMuted()));
     el.exit.addEventListener('click', () => {
       if (sys.get().mode === 'ar') sceneEl.exitVR();
       else sys.dispatch('exit');
@@ -121,8 +123,14 @@
     }
 
     // ---- capability check ----
+    const isQuest = !!(window.APP_CONFIG && window.APP_CONFIG.flags && window.APP_CONFIG.flags.quest);
     detectAR().then((ok) => {
-      if (ok) return;
+      if (ok) {
+        if (isQuest) {
+          showSupport('Meta Quest ready: tap Start AR and use controllers in passthrough (Trigger, Grip, A/B/X/Y, Stick).');
+        }
+        return;
+      }
       el.startAr.disabled = true;
       showSupport(window.isSecureContext
         ? 'AR needs Chrome on an Android phone with Google Play Services for AR. You can still try the preview.'

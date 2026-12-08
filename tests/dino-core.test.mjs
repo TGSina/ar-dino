@@ -134,3 +134,19 @@ test('chooseSpeciesBehavior returns valid species actions and avoids repeating s
     }
   }
 });
+
+test('isQuestPlatform detects Quest UA without matching Android phones and honors query flags', () => {
+  const pixelUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36';
+  const questUA = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 OculusBrowser/34.0 Chrome/126.0 VR Safari/537.36';
+  assert.equal(C.isQuestPlatform(pixelUA, ''), false);
+  assert.equal(C.isQuestPlatform(questUA, ''), true);
+  assert.equal(C.isQuestPlatform(pixelUA, '?quest=1'), true);
+  assert.equal(C.isQuestPlatform(questUA, '?quest=0'), false);
+});
+
+test('nextAnimalId cycles cleanly through the roster', () => {
+  const list = [{ id: 'trex' }, { id: 'raptor' }, { id: 'triceratops' }];
+  assert.equal(C.nextAnimalId(list, 'trex'), 'raptor');
+  assert.equal(C.nextAnimalId(list, 'triceratops'), 'trex');
+  assert.equal(C.nextAnimalId(list, 'missing'), 'trex');
+});

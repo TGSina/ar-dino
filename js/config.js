@@ -1,7 +1,13 @@
 // Single place for tunables, species profiles, and URL flags (classic script -> window.APP_CONFIG).
 window.APP_CONFIG = Object.freeze({
   flags: Object.freeze({
-    debug: new URLSearchParams(location.search).get('debug') === '1' // ?debug=1 shows fps/stats
+    debug: new URLSearchParams(location.search).get('debug') === '1', // ?debug=1 shows fps/stats
+    quest: (() => {
+      const q = new URLSearchParams(location.search).get('quest');
+      if (q === '1') return true;
+      if (q === '0') return false;
+      return /OculusBrowser|Quest/i.test(navigator.userAgent || '');
+    })()
   }),
   dino: Object.freeze({
     startScale: 1,      // 1 = about 0.5-0.6 m tall

@@ -27,6 +27,8 @@
   <!-- 4. Systems and components: each file only registers -->
   <script src="./js/systems/app-state.js"></script>
   <script src="./js/components/touch-gestures.js"></script>
+  <script src="./js/components/quest-controls.js"></script>
+  <script src="./js/components/quest-helper.js"></script>
   <script src="./js/components/surface-placement.js"></script>
   <script src="./js/components/preview-backdrop.js"></script>
   <script src="./js/components/cute-dino.js"></script>
@@ -91,6 +93,8 @@
     xr-mode-ui="enabled: false"
     loading-screen="enabled: false"
     touch-gestures="target: #touch-layer"
+    quest-controls
+    quest-helper
     device-orientation-permission-ui>
 
     <!-- Camera: in AR the phone pose drives it. In preview, device motion drives it (no touch/mouse drag,

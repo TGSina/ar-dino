@@ -30,3 +30,10 @@
 - [ ] "Preview without AR" shows a grid floor and the selected dinosaur
 - [ ] Mouse wheel resizes, drag on the dino moves it, tap floor walks, Roar/Trick/rotate buttons work
 - [ ] `/export.html` previews and downloads GLB, OBJ+MTL, and STL for every model
+
+## Meta Quest 3 (Meta Quest Browser, passthrough MR)
+- [ ] Start screen shows Quest controller hint and "Start AR" launches passthrough
+- [ ] Floating 3D helper card renders in the lower-left view and updates on phase / animal / mute changes
+- [ ] Controller laser aims the yellow placement ring on the floor/table; Trigger or A places the dino
+- [ ] Trigger on dino roars, Trigger on floor walks, Grip hold drags dino smoothly, Thumbstick rotates & resizes
+- [ ] A runs trick, B roars, X cycles dinosaurs, Y resets to New spot, L-Stick Click toggles helper, R-Stick Click toggles mute

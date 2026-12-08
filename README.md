@@ -1,7 +1,7 @@
 # AR Dino 🦖
 
 A WebXR / A-Frame experience: detect the floor with your phone camera, place a procedural cute-but-realistic dinosaur on it, hear its species voice, and move / resize / rotate / interact with natural touch gestures.
-Supported: **Chrome on Android with Google Play Services for AR** (HTTPS). Everything else gets a non-AR preview.
+Supported: **Chrome on Android with Google Play Services for AR** (HTTPS) and **Meta Quest 3 / Meta Quest Browser** (passthrough MR + Touch controllers). Everything else gets a non-AR preview.
 
 See [Testing](docs/TESTING.md) and [dinosaur models & behaviors](docs/ANIMALS.md) for project instructions.
 
@@ -34,7 +34,7 @@ js/utils/model-export.js browser adapter + download for the exporters
 export.html             page that previews and saves the models
 js/utils/dino-voice.js  synthesized per-species dinosaur voices (Web Audio, offline)
 js/systems/app-state.js shared phase/mode state
-js/components/          touch-gestures, surface-placement, cute-dino, dino-controller, preview-backdrop
+js/components/          touch-gestures, quest-controls, quest-helper, surface-placement, cute-dino, dino-controller, preview-backdrop
 js/ui/overlay.js        start screen, HUD, buttons
 js/main.js              bootstrap
 lib/                    vendored A-Frame (committed, pinned)
@@ -54,7 +54,7 @@ tests/                  node --test unit tests
 ## Deploy
 GitHub Pages: Settings → Pages → Deploy from a branch → `main` / `(root)`.
 
-## Controls
+## Controls (Android touch)
 | Action | Gesture |
 |---|---|
 | Place | Tap (or "Place dino here") when the yellow ring shows |
@@ -66,8 +66,20 @@ GitHub Pages: Settings → Pages → Deploy from a branch → `main` / `(root)`.
 | Walk somewhere | Tap the floor |
 | Re-place | "New spot" |
 
+## Controls (Meta Quest 3)
+| Action | Controller |
+|---|---|
+| Place / Walk / Roar | Aim laser & pull **Trigger** |
+| Move dino | Hold **Grip** and sweep controller |
+| Rotate / Resize | **Thumbstick** Left/Right (rotate) & Up/Down (resize) |
+| Special move | **A** button (`Chomp` / `Pounce` / `Charge` / `Hop`) |
+| Roar | **B** button |
+| Switch dinosaur | **X** button |
+| Re-place (New spot) | **Y** button |
+| Toggle 3D helper / Mute | **Left Stick Click** (helper) · **Right Stick Click** (mute) |
+
 ## URL flags
-`?debug=1` fps stats · `?xrdebug=1` XR render-path log · `?xrlayers=0|1` toggle the layers workaround
+`?debug=1` fps stats · `?xrdebug=1` XR render-path log · `?xrlayers=0|1` toggle the layers workaround · `?quest=1|0` force/disable Meta Quest mode
 
 ## Known browser issues
 - Some Android Chrome builds need the projection-layers workaround (`js/compat/xr-compat.js`, on by default on phones). Test with `?xrlayers=1` to see whether it is still needed.

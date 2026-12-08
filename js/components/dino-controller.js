@@ -41,6 +41,10 @@ AFRAME.registerComponent('dino-controller', {
       'gesture:pinch': this.onPinch,
       'gesture:twist': this.onTwist,
       'gesture:zoom': this.onZoom,
+      'xr:select': this.onXRSelect,
+      'xr:grabstart': this.onXRGrabStart,
+      'xr:grabmove': this.onXRGrabMove,
+      'xr:grabend': this.onDragEnd,
       'ui:place': this.place,
       'ui:replace': this.onReplace,
       'ui:preview': this.startPreview,
@@ -78,14 +82,19 @@ AFRAME.registerComponent('dino-controller', {
     return this.raycaster.ray;
   },
 
-  /** Intersects a screen point with the horizontal plane through the dino. Fills this.hit. */
-  floorPoint(x, y) {
-    const ray = this.rayFromScreen(x, y);
+  /** Intersects a 3D ray with the horizontal plane through the dino. Fills this.hit. */
+  floorPointFromRay(ray) {
+    if (!ray) return false;
     this.plane.constant = -this.el.object3D.position.y;
     const hit = ray.intersectPlane(this.plane, this.hit);
     if (!hit) return false;
     this.sceneEl.camera.getWorldPosition(this.camPos);
     return Math.hypot(hit.x - this.camPos.x, hit.z - this.camPos.z) <= this.data.maxRange;
+  },
+
+  /** Intersects a screen point with the horizontal plane through the dino. Fills this.hit. */
+  floorPoint(x, y) {
+    return this.floorPointFromRay(this.rayFromScreen(x, y));
   },
 
   // ---------- placement ----------
@@ -182,6 +191,38 @@ AFRAME.registerComponent('dino-controller', {
     if (!this.isPlaced()) return;
     const s = this.Core.clamp(this.getDino().userScale * e.detail.factor, this.CFG.minScale, this.CFG.maxScale);
     this.el.emit('dino:setscale', { scale: s }, false);
+  },
+
+  // ---------- 3D controller ray interactions (Meta Quest) ----------
+  onXRSelect(e) {
+    const phase = this.sys.get().phase;
+    if (phase === 'ready') { this.place(); return; }
+    if (!this.isPlaced()) return;
+    const ray = e.detail && e.detail.ray;
+    if (!ray) return;
+    if (this.getDino().hitTestRay(ray)) {
+      this.el.emit('dino:poke', {}, false);
+    } else if (this.floorPointFromRay(ray)) {
+      this.el.emit('dino:walkto', { x: this.hit.x, z: this.hit.z }, false);
+    }
+  },
+
+  onXRGrabStart(e) {
+    if (!this.isPlaced()) return;
+    const ray = e.detail && e.detail.ray;
+    if (!this.floorPointFromRay(ray)) return;
+    const p = this.el.object3D.position;
+    this.grabDX = p.x - this.hit.x;
+    this.grabDZ = p.z - this.hit.z;
+    this.dragging = true;
+    this.el.emit('dino:grab', {}, false);
+  },
+
+  onXRGrabMove(e) {
+    if (!this.dragging) return;
+    const ray = e.detail && e.detail.ray;
+    if (!this.floorPointFromRay(ray)) return;
+    this.el.emit('dino:move', { x: this.hit.x + this.grabDX, z: this.hit.z + this.grabDZ }, false);
   },
 
   // ---------- on-screen button fallbacks ----------

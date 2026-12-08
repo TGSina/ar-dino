@@ -106,6 +106,20 @@
     };
   }
 
+  /** Detects Meta Quest / Oculus Browser from User-Agent or `?quest=1|0` URL override. */
+  function isQuestPlatform(ua, search) {
+    if (search && /(?:^|[?&])quest=1(?:&|$)/.test(search)) return true;
+    if (search && /(?:^|[?&])quest=0(?:&|$)/.test(search)) return false;
+    return /OculusBrowser|Quest/i.test(ua || '');
+  }
+
+  /** Returns the id of the next animal in `animals` after `currentId`. */
+  function nextAnimalId(animals, currentId) {
+    if (!animals || !animals.length) return currentId;
+    const idx = animals.findIndex((a) => a.id === currentId);
+    return animals[(idx + 1) % animals.length].id;
+  }
+
   // ---- App state machine (serializable, pure) ----
   // phase: idle -> scanning -> ready -> placed ; mode: 'ar' | 'preview' | null
   function initialAppState() {
@@ -135,6 +149,7 @@
 
   return {
     clamp, shortestAngle, stepAngle, angleBetween, yawToTarget, pinchScale, isTap,
-    pickWanderTarget, chooseNextBehavior, chooseSpeciesBehavior, voicePitch, easeOutBack, fitBounds, initialAppState, reduceApp
+    pickWanderTarget, chooseNextBehavior, chooseSpeciesBehavior, voicePitch, easeOutBack, fitBounds,
+    isQuestPlatform, nextAnimalId, initialAppState, reduceApp
   };
 });
